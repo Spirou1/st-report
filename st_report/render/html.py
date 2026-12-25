@@ -13,8 +13,8 @@ from html import escape
 from typing import Any
 
 from ..data import to_grid
-from ..format import format_value
-from ..spec import Column, KPI, KPIGrid, PageBreak, Section, Table, Text, format_date
+from ..format import format_value, is_missing
+from ..spec import Chart, Column, KPI, KPIGrid, PageBreak, Section, Table, Text, format_date
 
 _CSS = """
 :root { color-scheme: light dark; }
@@ -89,7 +89,9 @@ def _table_html(table: Table) -> str:
         for col in columns:
             value = row[index[col.name]]
             spec_fmt = col.fmt if col.fmt is not None else fmt_map.get(col.name)
-            if isinstance(value, (date, datetime)) and spec_fmt is None:
+            if is_missing(value):
+                text = table.na_rep
+            elif isinstance(value, (date, datetime)) and spec_fmt is None:
                 text = format_date(value)
             else:
                 text = format_value(value, spec_fmt, na_rep=table.na_rep)
@@ -112,6 +114,8 @@ def _node_html(node: Any) -> str:
         return f'<div class="kpi-grid" style="--cols:{max(1, node.columns)}">{items}</div>'
     if isinstance(node, Table):
         return _table_html(node)
+    if isinstance(node, Chart):
+        return f'<div class="chart">[chart: {_e(node.title or node.kind)}]</div>'
     if isinstance(node, PageBreak):
         return '<hr class="page-break">'
     if isinstance(node, Section):

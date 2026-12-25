@@ -51,3 +51,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local playground (cloned demo apps, venvs, generated reports)
+playground/

@@ -13,12 +13,15 @@ from typing import Any, Callable, Union
 
 
 def is_missing(value: Any) -> bool:
-    """True for ``None`` and float-like NaN (including ``numpy`` floats)."""
+    """True for ``None``, NaN, and NaT (pandas/numpy missing values)."""
     if value is None:
         return True
     if isinstance(value, float):
         return math.isnan(value)
-    return False
+    try:
+        return bool(value != value)  # NaN / NaT and similar sentinels
+    except Exception:
+        return False
 
 
 @dataclass(frozen=True)

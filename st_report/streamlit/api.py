@@ -29,14 +29,21 @@ def _get_cached_render() -> Callable[..., bytes]:
     global _cached_render
     if _cached_render is None:
         st = _streamlit()
+        if hasattr(st, "cache_data"):
 
-        @st.cache_data(show_spinner=False)
-        def _render_pdf(cache_key: str, _build: Callable[[], bytes]) -> bytes:
-            # cache_key is hashed; _build is excluded from hashing by the
-            # leading underscore and only runs on a cache miss.
-            return _build()
+            @st.cache_data(show_spinner=False)
+            def _render_pdf(cache_key: str, _build: Callable[[], bytes]) -> bytes:
+                # cache_key is hashed; _build is excluded from hashing by the
+                # leading underscore and only runs on a cache miss.
+                return _build()
 
-        _cached_render = _render_pdf
+            _cached_render = _render_pdf
+        else:  # Streamlit < 1.18 has no st.cache_data; render without caching.
+
+            def _render_pdf(cache_key: str, _build: Callable[[], bytes]) -> bytes:
+                return _build()
+
+            _cached_render = _render_pdf
     return _cached_render
 
 

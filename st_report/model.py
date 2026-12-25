@@ -13,7 +13,7 @@ from datetime import date, datetime
 from typing import Any
 
 from . import spec as S
-from .data import to_grid
+from .data import chart_pairs, to_grid
 from .format import Format, is_missing
 from .theme import Theme
 
@@ -103,6 +103,21 @@ def _node_json(node: Any, include_data: bool) -> dict:
                 "row_count": len(rows),
                 "rows": [[_safe(v) for v in row] for row in rows],
             }
+        return payload
+    if isinstance(node, S.Chart):
+        payload: dict[str, Any] = {
+            "type": "chart",
+            "kind": node.kind,
+            "title": node.title,
+            "x_label": node.x_label,
+            "y_label": node.y_label,
+            "height": node.height,
+            "width": node.width,
+            "caption": node.caption,
+        }
+        if include_data:
+            labels, values = chart_pairs(node.data)
+            payload["data"] = {"labels": labels, "values": values}
         return payload
     if isinstance(node, S.PageBreak):
         return {"type": "page_break"}

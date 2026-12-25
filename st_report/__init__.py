@@ -11,6 +11,7 @@ __version__ = "0.1.0"
 from .errors import DataError, RenderError, StReportError, ValidationError
 from .format import Format
 from .spec import (
+    Chart,
     Column,
     KPI,
     KPIGrid,
@@ -33,6 +34,7 @@ __all__ = [
     "Table",
     "Column",
     "PageBreak",
+    "Chart",
     "Format",
     "Theme",
     "register_theme",

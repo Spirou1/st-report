@@ -1,0 +1,10 @@
+# Build context = repository root.
+.venv/
+**/__pycache__/
+**/*.pyc
+.git
+**/.git
+.pytest_cache/
+*.pdf
+playground/envs/
+playground/reports/

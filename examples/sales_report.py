@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from st_report import Column, Format, KPI, KPIGrid, Report, Section, Table, Text
+from st_report import Chart, Column, Format, KPI, KPIGrid, Report, Section, Table, Text
 
 ROWS = [
     {"product": "Coffee", "region": "South", "revenue": 48210.5, "orders": 312, "date": date(2026, 1, 5)},
@@ -24,6 +24,10 @@ def build_report() -> Report:
     orders = sum(row["orders"] for row in ROWS)
     avg_order = total / orders
 
+    revenue_by_region: dict[str, float] = {}
+    for row in ROWS:
+        revenue_by_region[row["region"]] = revenue_by_region.get(row["region"], 0.0) + row["revenue"]
+
     report = Report(
         "Sales Report",
         subtitle="January 2026",
@@ -39,6 +43,17 @@ def build_report() -> Report:
                 KPI("Avg. order value", avg_order, fmt=Format(decimals=2, prefix="$ ")),
             ],
             columns=3,
+        ),
+        Section(
+            "Charts",
+            [
+                Chart(
+                    "bar",
+                    revenue_by_region,
+                    title="Revenue by region",
+                    height="55mm",
+                )
+            ],
         ),
         Section(
             "Summary",

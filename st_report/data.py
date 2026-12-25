@@ -59,3 +59,41 @@ def to_grid(data: Any) -> tuple[list[str], list[list[Any]]]:
         f"{type(data).__name__}; expected DataFrame, list[dict], "
         "dict[str, Sequence], or list[list]."
     )
+
+
+def chart_pairs(data: Any) -> tuple[list[str], list[float]]:
+    """Normalize chart data to ``(labels, values)``.
+
+    Accepts a mapping (``{label: value}``) or a sequence of ``(label, value)``
+    pairs. Non-numeric or missing values are an error, not a silent gap.
+    """
+    if isinstance(data, dict):
+        items = list(data.items())
+    elif (
+        isinstance(data, (list, tuple))
+        and data
+        and isinstance(data[0], (list, tuple))
+        and len(data[0]) == 2
+    ):
+        items = [(pair[0], pair[1]) for pair in data]
+    else:
+        raise DataError(
+            "Chart data must be a mapping or a sequence of (label, value) pairs."
+        )
+
+    labels: list[str] = []
+    values: list[float] = []
+    for label, value in items:
+        if value is None:
+            continue
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError):
+            raise DataError(
+                f"Chart value for {label!r} is not numeric: {value!r}."
+            ) from None
+        labels.append(str(label))
+        values.append(numeric)
+    if not values:
+        raise DataError("Chart has no numeric values to plot.")
+    return labels, values

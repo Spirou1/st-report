@@ -18,6 +18,9 @@ from reportlab.lib.pagesizes import A3, A4, letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas as rl_canvas
+from reportlab.graphics.charts.barcharts import VerticalBarChart
+from reportlab.graphics.charts.linecharts import HorizontalLineChart
+from reportlab.graphics.shapes import Drawing
 from reportlab.platypus import (
     PageBreak as RLPageBreak,
     Paragraph,
@@ -27,10 +30,11 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from ..data import to_grid
+from ..data import chart_pairs, to_grid
 from ..errors import ValidationError
 from ..format import format_value, is_missing
 from ..spec import (
+    Chart,
     Column,
     KPI,
     KPIGrid,
@@ -457,7 +461,9 @@ def _data_table(table_spec: Table, theme, styles, available: float) -> RLTable:
         for col in columns:
             value = row[index[col.name]]
             spec_fmt = resolve_fmt(col)
-            if isinstance(value, (date, datetime)) and spec_fmt is None:
+            if is_missing(value):
+                text = table_spec.na_rep
+            elif isinstance(value, (date, datetime)) and spec_fmt is None:
                 text = format_date(value)
             else:
                 text = format_value(value, spec_fmt, na_rep=table_spec.na_rep)
@@ -522,6 +528,52 @@ def _table_flow(table_spec: Table, theme, styles, available: float) -> list:
     return flow
 
 
+def _chart_flow(chart: Chart, theme, styles, available: float) -> list:
+    labels, values = chart_pairs(chart.data)
+    width = _target_width(chart.width, available)
+    height = _len_pt(chart.height, 60 * mm)
+    flow: list = []
+    title = chart.title or chart.caption
+    if title:
+        flow.append(Paragraph(_esc(title), styles["caption"]))
+
+    drawing = Drawing(width, height)
+    color = colors.HexColor(theme.primary)
+    if chart.kind == "bar":
+        plot = VerticalBarChart()
+        plot.data = [values]
+        plot.categoryAxis.categoryNames = labels
+        plot.bars[0].fillColor = color
+    else:
+        plot = HorizontalLineChart()
+        plot.data = [values]
+        plot.categoryAxis.categoryNames = labels
+        plot.lines[0].strokeColor = color
+        plot.lines[0].strokeWidth = 2
+        plot.lines[0].symbol = None
+
+    plot.x = 34
+    plot.y = 26
+    plot.width = max(10.0, width - 44)
+    plot.height = max(10.0, height - 44)
+    plot.categoryAxis.labels.fontName = theme.font
+    plot.categoryAxis.labels.fontSize = 6
+    plot.valueAxis.labels.fontName = theme.font
+    plot.valueAxis.labels.fontSize = 6
+    if len(labels) > 8:
+        try:
+            plot.categoryAxis.labels.angle = 45
+            plot.categoryAxis.labels.boxAnchor = "ne"
+        except AttributeError:  # older reportlab
+            pass
+    if chart.y_label:
+        plot.valueAxis.title.text = chart.y_label
+    drawing.add(plot)
+    flow.append(drawing)
+    flow.append(Spacer(1, 6))
+    return flow
+
+
 def _node_flow(node, theme, styles, available: float) -> list:
     if isinstance(node, Text):
         return [Paragraph(_esc(node.md), styles[node.style]), Spacer(1, 2)]
@@ -531,6 +583,8 @@ def _node_flow(node, theme, styles, available: float) -> list:
         return _kpigrid_flow(node, theme, styles, available)
     if isinstance(node, Table):
         return _table_flow(node, theme, styles, available)
+    if isinstance(node, Chart):
+        return _chart_flow(node, theme, styles, available)
     if isinstance(node, PageBreak):
         return [RLPageBreak()]
     if isinstance(node, Section):

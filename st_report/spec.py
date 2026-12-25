@@ -109,6 +109,18 @@ class PageBreak:
 
 
 @dataclass
+class Chart:
+    kind: str = "bar"                 # bar | line
+    data: Any = None                  # mapping[str, number] or [(label, value), ...]
+    title: str | None = None
+    x_label: str | None = None
+    y_label: str | None = None
+    height: str = "60mm"
+    width: str = "100%"
+    caption: str | None = None
+
+
+@dataclass
 class Section:
     title: str
     blocks: Sequence[Any] = field(default_factory=list)
@@ -118,13 +130,14 @@ class Section:
     subtitle: str | None = None
 
 
-Block = Union[Text, KPI, KPIGrid, Table, PageBreak]
+Block = Union[Text, KPI, KPIGrid, Table, Chart, PageBreak]
 Node = Union[Section, Block]
 
-_BLOCK_TYPES = (Text, KPI, KPIGrid, Table, PageBreak)
+_BLOCK_TYPES = (Text, KPI, KPIGrid, Table, Chart, PageBreak)
 _TEXT_STYLES = {"body", "small", "caption", "note", "mono"}
 _ALIGNMENTS = {"left", "right", "center"}
 _DENSITIES = {"compact", "normal", "comfortable"}
+_CHART_KINDS = {"bar", "line"}
 
 
 # --------------------------------------------------------------------------- #
@@ -168,6 +181,15 @@ def _validate_block(block: Node, index: int, where: str = "") -> None:
                 )
     elif isinstance(block, Table):
         _validate_table(block, index)
+    elif isinstance(block, Chart):
+        if block.kind not in _CHART_KINDS:
+            raise ValidationError(
+                f"Unknown chart kind {block.kind!r} "
+                f"(available: {sorted(_CHART_KINDS)}).",
+                block_index=index,
+            )
+        if block.data is None:
+            raise ValidationError("Chart.data is required.", block_index=index)
     elif isinstance(block, PageBreak):
         pass
     else:  # pragma: no cover - guarded by Report.add
@@ -280,7 +302,7 @@ class Report:
             if not isinstance(block, (Section, *_BLOCK_TYPES)):
                 raise ValidationError(
                     f"Unsupported block type: {type(block).__name__}. "
-                    "Expected Section, Text, KPI, KPIGrid, Table, or PageBreak."
+                    "Expected Section, Text, KPI, KPIGrid, Table, Chart, or PageBreak."
                 )
             self._blocks.append(block)
         return self

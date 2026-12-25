@@ -11,6 +11,7 @@ import pypdf
 import pytest
 
 from st_report import (
+    Chart,
     Column,
     DataError,
     Format,
@@ -123,6 +124,33 @@ def test_header_and_footer_with_page_numbers():
     assert "Unique Title" in text
     total = len(reader.pages)
     assert f"{total} / {total}" in text
+
+
+def test_chart_renders():
+    rep = Report("Chart Report", date=date(2026, 2, 1))
+    rep.add(Chart("bar", {"A": 3, "B": 5, "C": 2}, title="Counts by category"))
+    rep.add(Chart("line", [("Jan", 1), ("Feb", 3), ("Mar", 2)], title="Trend"))
+    pdf = rep.render()
+    reader = pypdf.PdfReader(io.BytesIO(pdf))
+    assert len(reader.pages) >= 1
+    text = reader.pages[0].extract_text()
+    assert "Counts by category" in text
+    assert "Trend" in text
+
+
+def test_nat_and_nan_render_as_na():
+    import numpy as np
+    import pandas as pd
+
+    df = pd.DataFrame(
+        {"when": [pd.Timestamp("2026-01-01"), pd.NaT], "value": [1.0, np.nan]}
+    )
+    rep = Report("Missing values", date=date(2026, 2, 1))
+    rep.add(Table(df))
+    pdf = rep.render()
+    text = pypdf.PdfReader(io.BytesIO(pdf)).pages[0].extract_text()
+    assert "Missing values" in text
+    assert "—" in text
 
 
 def test_core_import_does_not_import_streamlit():
