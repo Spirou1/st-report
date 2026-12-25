@@ -23,14 +23,14 @@ def is_missing(value: Any) -> bool:
 
 @dataclass(frozen=True)
 class Format:
-    """Locale-aware numeric formatting for pt-BR style output.
+    """Numeric formatting with configurable separators.
 
-    Example: ``Format(decimals=2, prefix="R$ ")`` renders ``1234.5`` as
-    ``R$ 1.234,50``.
+    Defaults are US-style. Example: ``Format(decimals=2, prefix="$ ")``
+    renders ``1234.5`` as ``$ 1,234.50``.
     """
 
-    thousands: str = "."
-    decimal: str = ","
+    thousands: str = ","
+    decimal: str = "."
     decimals: int | None = None
     prefix: str = ""
     suffix: str = ""

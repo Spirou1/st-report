@@ -250,7 +250,7 @@ class Report:
         subtitle: str | None = None,
         author: str | None = None,
         date: date | str | None = None,
-        lang: str = "pt-BR",
+        lang: str = "en",
         page: Page | None = None,
         theme: str | Theme = "default",
         toc: bool = False,

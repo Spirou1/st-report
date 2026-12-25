@@ -1,37 +1,56 @@
 # st-report
 
-Relatórios em PDF declarativos para **Streamlit** (e Python puro).
+Declarative PDF reports for Streamlit (and plain Python).
 
 ```python
-import streamlit as st
 from st_report import Report, KPI, Table, Column
 from st_report.streamlit import download_button
 
 df = ...  # pandas.DataFrame
 
-rep = Report("Relatório de Vendas", author="Time X")
-rep.add(
-    KPI("Receita", 1_234_567, fmt="R${:,.0f}"),
-    Table(df, columns=[Column("produto"), Column("receita", align="right")]),
+report = Report("Sales Report", author="Data Team")
+report.add(
+    KPI("Revenue", 1_234_567),
+    Table(df, columns=[Column("product"), Column("revenue", align="right")]),
 )
 
-download_button(rep, filename="vendas.pdf")
+download_button(report, filename="sales_report.pdf")
 ```
 
-- Biblioteca Python pura: sem React, sem TS, sem custom component.
-- `pip install` limpo, **sem libs de sistema** (backend reportlab).
-- Core funciona sem Streamlit; `st_report.streamlit` é opcional.
+- Pure Python library — no React, no TS, no custom component.
+- Clean `pip install`, no system libraries (reportlab backend).
+- Core works without Streamlit; `st_report.streamlit` is optional.
 
-A especificação viva está em [`SPEC.md`](SPEC.md).
+See [`SPEC.md`](SPEC.md) for the design.
 
-## Desenvolvimento
+## Install
 
 ```bash
-python3 -m venv .venv
+pip install st-report
+
+# with Streamlit support
+pip install "st-report[streamlit]"
+```
+
+## Run the examples
+
+```bash
+# plain Python: writes a PDF
+python examples/sales_report.py
+
+# Streamlit app: native download button
+streamlit run examples/streamlit_app.py
+```
+
+## Development
+
+```bash
+python -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m pytest -q
 ```
 
 ## Status
 
-`0.1.0` — esqueleto que gera PDF, com integração Streamlit via `st.download_button`.
+`0.1.0` — early skeleton: blocks, PDF rendering, and a native Streamlit
+download button.

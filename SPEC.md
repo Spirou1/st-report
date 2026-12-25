@@ -1,89 +1,90 @@
-# st-report — especificação v0.2 (fase 1)
+# st-report — specification v0.2 (phase 1)
 
-Biblioteca Python pura para gerar **relatórios em PDF de forma declarativa**, com
-integração **nativa** ao Streamlit. Não é um custom component: não há React, TS
-nem `st.components`. O "botão de baixar PDF" é o widget nativo
-`st.download_button`, embrulhado por um helper.
+A pure-Python library for generating **declarative PDF reports**, with **native**
+Streamlit integration. It is not a custom component: there is no React, no TS,
+and no `st.components`. The "download PDF button" is the native
+`st.download_button`, wrapped by a small helper.
 
-> Esta versão revisa a spec v0.1. As mudanças em relação a ela estão em
-> [§9](#9-mudanças-em-relação-à-v01).
+> This version revises the v0.1 spec. The changes are listed in
+> [§9](#9-changes-from-v01).
 
-Nome no PyPI: `st-report`. Licença: MIT. Python ≥ 3.10.
+PyPI name: `st-report`. License: MIT. Python ≥ 3.10.
 
 ---
 
-## 1. Princípios (não negociáveis)
+## 1. Principles (non-negotiable)
 
-1. **Core sem Streamlit.** `st_report` funciona em script Python, FastAPI ou CLI.
-   O import de Streamlit vive só em `st_report.streamlit`. `import st_report`
-   nunca importa streamlit.
-2. **Sem rede no render.** Imagens e fontes vêm de bytes/arquivo local. Nenhuma
-   requisição HTTP durante `render()`.
-3. **Determinístico por ambiente + versão.** Mesma entrada, mesmo ambiente e
-   mesma versão → mesmos bytes. **Não** é garantido entre ambientes diferentes
-   (ver [§5](#5-determinismo)).
-4. **Falhar alto.** Bloco inválido levanta erro tipado com o índice e a causa;
-   nunca gera PDF silenciosamente errado.
-5. **Uma spec, dois renderizadores.** O modelo do documento é serializável
-   (JSON) para que a tabela interativa da fase 2 consuma a mesma definição.
+1. **Streamlit-free core.** `st_report` works in a plain script, FastAPI, or CLI.
+   The Streamlit import lives only in `st_report.streamlit`. `import st_report`
+   never imports streamlit.
+2. **No network during render.** Images and fonts come from local bytes/files. No
+   HTTP request inside `render()`.
+3. **Deterministic per environment + version.** Same input, same environment,
+   same version → same bytes. **Not** guaranteed across different environments
+   (see [§5](#5-determinism)).
+4. **Fail loudly.** An invalid block raises a typed error with the index and
+   cause; it never emits a silently wrong PDF.
+5. **One spec, two renderers.** The document model is serializable (JSON) so the
+   phase-2 interactive table can consume the same definition.
 
-## 2. Escopo da fase 1
+## 2. Phase-1 scope
 
-**Dentro:** biblioteca pip-instalável; `Report`/blocos; renderização de PDF via
-reportlab; helper de download no Streamlit; erros tipados; teste de determinismo.
+**In:** pip-installable library; `Report`/blocks; PDF rendering via reportlab; a
+Streamlit download helper; typed errors; a determinism test.
 
-**Fora (roadmap):** sumário e temas (0.2–0.4); batch/preview/CLI (0.3); backend
-Typst/WeasyPrint; editor visual; e-mail/agendamento; DOCX/XLSX; HTML com JS;
-tabela interativa (fase 2, `st.components.v2`).
+**Out (roadmap):** table of contents and themes (0.2–0.4); batch/preview/CLI
+(0.3); Typst/WeasyPrint backends; visual editor; email/scheduling; DOCX/XLSX;
+HTML with JS; interactive table (phase 2, `st.components.v2`).
 
-## 3. Arquitetura
+## 3. Architecture
 
 ```
 st-report/
   pyproject.toml
   SPEC.md
   st_report/
-    __init__.py            # API pública (não importa streamlit)
+    __init__.py            # public API (does not import streamlit)
     errors.py              # StReportError, ValidationError, DataError, RenderError
-    format.py              # Format + resolução de fmt (str|callable|Format)
-    theme.py               # Theme (cores/fontes em valores neutros)
+    format.py              # Format + fmt resolution (str|callable|Format)
+    theme.py               # Theme (colors/fonts as neutral values)
     spec.py                # Report, Page, Section, Text, KPI, KPIGrid, Table, Column, PageBreak
-    data.py               # adaptador de dados -> (colunas, linhas)
-    model.py               # report -> dict JSON-serializável
+    data.py                # data adapter -> (columns, rows)
+    model.py               # report -> JSON-serializable dict
     backends/
       base.py              # Backend (Protocol) + RenderOptions
-      reportlab_backend.py # backend v1 (reportlab)
+      reportlab_backend.py # v1 backend (reportlab)
     render/
-      html.py              # prévia HTML aproximada (sem paginação)
+      html.py              # approximate HTML preview
     streamlit/
       api.py               # download_button(...) via st.download_button + cache
   examples/
   tests/
 ```
 
-O `Backend` é um `Protocol`; trocar/adicionar backend não muda a API pública.
+`Backend` is a `Protocol`; swapping or adding a backend does not change the
+public API.
 
-## 4. API pública (v0.1.0)
+## 4. Public API (v0.1.0)
 
 ### 4.1 Report
 
 ```python
-Report(title, *, subtitle=None, author=None, date=None, lang="pt-BR",
+Report(title, *, subtitle=None, author=None, date=None, lang="en",
        page=None, theme="default", toc=False, meta=None,
        deterministic=True, max_pages_warn=200)
 
-Report.add(*blocks) -> Report          # encadeável
+Report.add(*blocks) -> Report          # chainable
 Report.render(format="pdf"|"html", *, backend=None) -> bytes | str
 Report.render_html() -> str
 Report.save(path, **kw) -> Path
 Report.to_json(*, include_data=False) -> str
 Report.cache_key() -> str
-Report.blocks -> tuple                 # blocos de topo
+Report.blocks -> tuple                 # top-level blocks
 ```
 
-`render()` é idempotente. `format="html"` devolve prévia aproximada.
+`render()` is idempotent. `format="html"` returns an approximate preview.
 
-### 4.2 Página
+### 4.2 Page
 
 ```python
 Page(size="A4", orientation="portrait", margin="20mm",
@@ -91,11 +92,11 @@ Page(size="A4", orientation="portrait", margin="20mm",
      numbers_from=1, first_page_blank_header=False)
 ```
 
-`size`: `A4|A3|Letter` ou `(largura_mm, altura_mm)`. `margin`: CSS-like
-(`"20mm"`, `"20mm 18mm 22mm 18mm"`). Tokens de header/footer: `{title}`,
-`{date}`, `{author}`, `{page}`, `{pages}`, `{meta.<chave>}`.
+`size`: `A4|A3|Letter` or `(width_mm, height_mm)`. `margin`: CSS-like
+(`"20mm"`, `"20mm 18mm 22mm 18mm"`). Header/footer tokens: `{title}`, `{date}`,
+`{author}`, `{page}`, `{pages}`, `{meta.<key>}`.
 
-### 4.3 Blocos (v0.1.0)
+### 4.3 Blocks (v0.1.0)
 
 ```python
 Text(md, *, style="body")            # body|small|caption|note|mono
@@ -111,7 +112,7 @@ PageBreak()
 Section(title, blocks, *, level=1, page_break=False, id=None, subtitle=None)
 ```
 
-`data` aceita `pandas.DataFrame`, `list[dict]`, `dict[str, Sequence]` ou
+`data` accepts `pandas.DataFrame`, `list[dict]`, `dict[str, Sequence]`, or
 `list[list]`.
 
 ### 4.4 FormatLike
@@ -119,85 +120,84 @@ Section(title, blocks, *, level=1, page_break=False, id=None, subtitle=None)
 ```python
 FormatLike = str | Callable[[Any], str] | Format
 
-Format(*, thousands=".", decimal=",", decimals=None, prefix="", suffix="")
+Format(*, thousands=",", decimal=".", decimals=None, prefix="", suffix="")
 ```
 
-Regras: `str` com `{}` usa `str.format`; `str` sem `{}` usa `format(value, spec)`;
-`callable` recebe o valor bruto; `None`/`NaN` → `na_rep`. Formatação aplicada
-**antes** do escape.
+Rules: a `str` containing `{}` uses `str.format`; a `str` without `{}` uses
+`format(value, spec)`; a `callable` receives the raw value; `None`/`NaN` →
+`na_rep`. Formatting is applied **before** escaping.
 
-## 5. Determinismo
+## 5. Determinism
 
-- `render()` usa `invariant=1` do reportlab (data/IDs fixos) quando
+- `render()` uses reportlab's `invariant=1` (fixed date/IDs) when
   `deterministic=True`.
-- Metadados fixos: `Title`, `Author`, `Producer`, `Creator`.
-- Ordem estável em toda serialização (`sort_keys=True`).
-- Fontes: Type1 embutidas no reportlab (Helvetica/Courier) no v1; TTF embutidas
-  entram em 0.2.
-- Limite honesto da garantia: estável **no mesmo ambiente + mesma versão**.
-  Reportlab não depende de fontes do sistema, então o raio de variação é pequeno
-  (versão do reportlab/zlib). Documentar isso.
+- Fixed metadata: `Title`, `Author`, `Producer`, `Creator`.
+- Stable ordering in every serialization (`sort_keys=True`).
+- Fonts: reportlab's built-in Type1 fonts (Helvetica/Courier) in v1; embedded TTF
+  arrives in 0.2.
+- Honest limit of the guarantee: stable **in the same environment + version**.
+  reportlab does not depend on system fonts, so the variation range is small
+  (reportlab/zlib version). Document it.
 
-## 6. Backend v1: reportlab
+## 6. V1 backend: reportlab
 
-Motivo: `pip install` limpo, **sem libs de sistema**, licença BSD-3. Recursos
-nativos: paginação, cabeçalho de tabela repetido (`repeatRows`), rodapé com
-`página X / Y` (canvas de dois passes), TOC (0.2), fontes embutidas, saída
-determinística (`invariant`).
+Reason: clean `pip install`, **no system libraries**, BSD-3 license. Native
+features: pagination, repeated table headers (`repeatRows`), footer with
+`page X / Y` (two-pass canvas), TOC (0.2), embedded fonts, deterministic output
+(`invariant`).
 
-WeasyPrint/Typst entram depois, atrás do mesmo `Backend`, como extras opcionais —
-sem mudar a API.
+WeasyPrint/Typst come later, behind the same `Backend`, as optional extras —
+without changing the public API.
 
-## 7. Integração com Streamlit
+## 7. Streamlit integration
 
 ```python
 # st_report/streamlit/api.py
-def download_button(rep, filename="relatorio.pdf", *, label="Baixar PDF",
+def download_button(rep, filename="report.pdf", *, label="Download PDF",
                     format="pdf", mime="application/pdf", cache=True,
                     key=None, help=None) -> bool: ...
 ```
 
-- **Eager + cache.** O botão nativo exige os bytes ao ser desenhado; então
-  renderizamos e guardamos em `st.cache_data` com a chave `rep.cache_key()`.
-  Reruns não regeneram.
-- `streamlit` é extra opcional `[streamlit]`. Import lazy dentro de `api.py`.
-- Sem `preview()`/`render_batch()` no v1 (0.3). Prévia HTML via `st.html` fica
-  para 0.2 (nunca `components.html`, depreciado na 1.56).
+- **Eager + cache.** The native button needs the bytes at draw time, so we render
+  and store them in `st.cache_data` under `rep.cache_key()`. Reruns do not
+  regenerate.
+- `streamlit` is an optional extra `[streamlit]`. Lazy import inside `api.py`.
+- No `preview()`/`render_batch()` in v1 (0.3). HTML preview via `st.html` is
+  0.2 (never `components.html`, deprecated in 1.56).
 
-## 8. Erros e testes
+## 8. Errors and tests
 
 ```python
 StReportError
-├── ValidationError   # bloco/coluna inválidos (índice do bloco)
-├── DataError         # tabela grande demais, dado não representável
-└── RenderError       # falha do backend (block_index + cause)
+├── ValidationError   # invalid block/column (block index)
+├── DataError         # table too large, unsupported data
+└── RenderError       # backend failure (block_index + cause)
 ```
 
-Testes v0.1: PDF estrutural (pypdf: `%PDF`, páginas, texto), determinismo
-(dois renders → bytes iguais), `cache_key` estável, `ValidationError` para coluna
-inexistente, `DataError` para `max_rows`, `import st_report` **não** importa
-streamlit.
+v0.1 tests: PDF structure (pypdf: `%PDF`, pages, text), determinism (two renders
+→ identical bytes), stable `cache_key`, `ValidationError` for a missing column,
+`DataError` for `max_rows`, and `import st_report` does **not** import streamlit.
 
-## 9. Mudanças em relação à v0.1
+## 9. Changes from v0.1
 
 | # | v0.1 (Hermes) | v0.2 |
 |---|---|---|
-| 1 | Backend WeasyPrint (CSS Paged Media) | **reportlab** (pip-clean); WeasyPrint vira extra futuro |
-| 2 | `templates/*.html.j2` + CSS (§5) | `render/layout.py` sobre reportlab |
-| 3 | `format="png"` | removido (reportlab emite PDF) |
-| 4 | `preview` via `components.html` | removido no v1; `render_html` aproximado |
-| 5 | `st-present`/`st-table` acoplados (§12) | congelados para a fase 2 |
-| 6 | determinismo "entre máquinas" | "mesmo ambiente + versão" |
-| 7 | `render_batch` com threads | fora do v1 (0.3, por processos) |
-| 8 | "gera só no clique" | eager + `st.cache_data` (botão nativo exige bytes) |
-| 9 | correr para 1.0.0 | 1.0 só com usuários reais |
+| 1 | WeasyPrint backend (CSS Paged Media) | **reportlab** (pip-clean); WeasyPrint becomes a future extra |
+| 2 | `templates/*.html.j2` + CSS (§5) | `render/layout.py` on top of reportlab |
+| 3 | `format="png"` | removed (reportlab emits PDF) |
+| 4 | `preview` via `components.html` | removed in v1; approximate `render_html` |
+| 5 | `st-present`/`st-table` coupled (§12) | frozen for phase 2 |
+| 6 | determinism "across machines" | "same environment + version" |
+| 7 | `render_batch` with threads | out of v1 (0.3, process-based) |
+| 8 | "generate only on click" | eager + `st.cache_data` (native button needs bytes) |
+| 9 | rushing to 1.0.0 | 1.0 only with real users |
 
 ## 10. Roadmap
 
-| versão | conteúdo |
+| version | content |
 |---|---|
-| 0.1.0 | spec + blocos + PDF (reportlab) + `download_button` |
-| 0.2.0 | sumário (TOC), cabeçalho corrente, TTF embutida, `Image`/`Callout`, prévia HTML |
-| 0.3.0 | batch (processos) + CLI + `st.preview` |
-| 0.4.0 | temas + backend alternativo (Typst/WeasyPrint) |
-| 1.0.0 | docs completas + 3 exemplos + API congelada |
+| 0.1.0 | spec + blocks + PDF (reportlab) + `download_button` |
+| 0.2.0 | table of contents (TOC), running header, embedded TTF, `Image`/`Callout`, HTML preview |
+| 0.3.0 | batch (processes) + CLI + `st.preview` |
+| 0.4.0 | themes + alternative backend (Typst/WeasyPrint) |
+| 1.0.0 | full docs + 3 examples + frozen API |

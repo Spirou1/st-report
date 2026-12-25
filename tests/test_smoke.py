@@ -24,40 +24,40 @@ from st_report import (
 )
 
 ROWS = [
-    {"produto": "Café", "receita": 48210.5, "data": date(2026, 1, 5)},
-    {"produto": "Chá", "receita": 9250.75, "data": date(2026, 1, 12)},
-    {"produto": "Suco", "receita": 15320.25, "data": date(2026, 1, 27)},
+    {"product": "Coffee", "revenue": 48210.5, "date": date(2026, 1, 5)},
+    {"product": "Tea", "revenue": 9250.75, "date": date(2026, 1, 12)},
+    {"product": "Juice", "revenue": 15320.25, "date": date(2026, 1, 27)},
 ]
 
 
 def build_report() -> Report:
     rep = Report(
-        "Relatório de Vendas",
-        subtitle="Janeiro de 2026",
-        author="Equipe de BI",
+        "Sales Report",
+        subtitle="January 2026",
+        author="BI Team",
         date=date(2026, 2, 1),
     )
     rep.add(
         KPIGrid(
             [
-                KPI("Receita", 72781.5, fmt=Format(decimals=2, prefix="R$ ")),
-                KPI("Pedidos", 344, fmt="{:,.0f}", delta=12.5),
+                KPI("Revenue", 72781.5, fmt=Format(decimals=2, prefix="$ ")),
+                KPI("Orders", 344, fmt="{:,.0f}", delta=12.5),
             ],
             columns=2,
         ),
-        Section("Resumo", [Text("Consolidado do período.")], level=1),
+        Section("Summary", [Text("Consolidated for the period.")], level=1),
         Section(
-            "Detalhamento",
+            "Details",
             [
                 Table(
                     ROWS,
                     columns=[
-                        Column("produto", label="Produto"),
-                        Column("receita", label="Receita", fmt=Format(decimals=2, prefix="R$ ")),
-                        Column("data", label="Data"),
+                        Column("product", label="Product"),
+                        Column("revenue", label="Revenue", fmt=Format(decimals=2, prefix="$ ")),
+                        Column("date", label="Date"),
                     ],
-                    caption="Vendas por produto.",
-                    footnotes=["Valores em BRL."],
+                    caption="Sales by product.",
+                    footnotes=["Amounts in USD."],
                 )
             ],
             level=1,
@@ -73,8 +73,8 @@ def test_render_pdf_and_extract_text():
     reader = pypdf.PdfReader(io.BytesIO(pdf))
     assert len(reader.pages) >= 1
     text = reader.pages[0].extract_text()
-    assert "Relatório de Vendas" in text
-    assert "Resumo" in text
+    assert "Sales Report" in text
+    assert "Summary" in text
 
 
 def test_render_is_deterministic():
@@ -88,21 +88,21 @@ def test_cache_key_is_stable():
 def test_render_html_preview():
     html = build_report().render_html()
     assert html.startswith("<!doctype html>")
-    assert "Relatório de Vendas" in html
+    assert "Sales Report" in html
     assert "<table>" in html
 
 
 def test_missing_column_raises_validation_error_with_index():
-    rep = Report("X")
+    rep = Report("Report")
     rep.add(Text("ok"))
-    rep.add(Table(ROWS, columns=[Column("nao_existe")]))
+    rep.add(Table(ROWS, columns=[Column("missing_column")]))
     with pytest.raises(ValidationError) as info:
         rep.render()
     assert "block #1" in str(info.value)
 
 
 def test_max_rows_raises_data_error():
-    rep = Report("X")
+    rep = Report("Report")
     rep.add(Table(ROWS, max_rows=1))
     with pytest.raises(DataError):
         rep.render()
@@ -110,17 +110,17 @@ def test_max_rows_raises_data_error():
 
 def test_unsupported_block_type():
     with pytest.raises(ValidationError):
-        Report("X").add("not a block")
+        Report("Report").add("not a block")
 
 
 def test_header_and_footer_with_page_numbers():
-    rep = Report("Titulo Unico", date=date(2026, 2, 1))
-    rep.add(Text(" ".join(f"palavra{i}" for i in range(1500))))
+    rep = Report("Unique Title", date=date(2026, 2, 1))
+    rep.add(Text(" ".join(f"word{i}" for i in range(1500))))
     pdf = rep.render()
     reader = pypdf.PdfReader(io.BytesIO(pdf))
     assert len(reader.pages) >= 2
     text = "".join(page.extract_text() for page in reader.pages)
-    assert "Titulo Unico" in text
+    assert "Unique Title" in text
     total = len(reader.pages)
     assert f"{total} / {total}" in text
 
