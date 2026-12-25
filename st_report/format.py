@@ -1,0 +1,78 @@
+"""Value formatting.
+
+A "format spec" (``FormatLike``) can be a ``str`` template, a ``callable`` that
+receives the raw value, or a :class:`Format` object. Missing values (``None`` and
+NaN) always become ``na_rep`` so tables read cleanly.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Any, Callable, Union
+
+
+def is_missing(value: Any) -> bool:
+    """True for ``None`` and float-like NaN (including ``numpy`` floats)."""
+    if value is None:
+        return True
+    if isinstance(value, float):
+        return math.isnan(value)
+    return False
+
+
+@dataclass(frozen=True)
+class Format:
+    """Locale-aware numeric formatting for pt-BR style output.
+
+    Example: ``Format(decimals=2, prefix="R$ ")`` renders ``1234.5`` as
+    ``R$ 1.234,50``.
+    """
+
+    thousands: str = "."
+    decimal: str = ","
+    decimals: int | None = None
+    prefix: str = ""
+    suffix: str = ""
+
+    def __call__(self, value: Any) -> str:
+        return _apply(self, value)
+
+
+FormatLike = Union[str, Callable[[Any], str], Format]
+
+
+def _apply(spec: Format, value: Any) -> str:
+    if isinstance(value, bool):
+        body = str(value)
+    elif isinstance(value, (int, float)):
+        decimals = spec.decimals
+        if decimals is None:
+            decimals = 0 if isinstance(value, int) else 2
+        body = f"{value:,.{decimals}f}"
+        # reportlab/Python format uses "," thousands and "." decimals; remap.
+        body = (
+            body.replace(",", "\x00")
+            .replace(".", spec.decimal)
+            .replace("\x00", spec.thousands)
+        )
+    else:
+        body = str(value)
+    return f"{spec.prefix}{body}{spec.suffix}"
+
+
+def format_value(value: Any, spec: FormatLike | None, *, na_rep: str = "—") -> str:
+    """Render ``value`` to a string according to ``spec``."""
+    if is_missing(value):
+        return na_rep
+    if spec is None:
+        return str(value)
+    if isinstance(spec, Format):
+        return _apply(spec, value)
+    if callable(spec):
+        return str(spec(value))
+    if isinstance(spec, str):
+        if "{" in spec:
+            return spec.format(value)
+        return format(value, spec)
+    raise TypeError(f"Unsupported format specifier: {spec!r}")
